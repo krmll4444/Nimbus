@@ -11,8 +11,9 @@ enum PasteService {
         Bundle.main.bundleURL
     }
 
-    /// Registers Nimbus with TCC (so it can appear in the Accessibility list), shows the
-    /// system prompt when macOS allows it, then opens System Settings → Accessibility.
+    /// Asks macOS to register Nimbus for Accessibility and show the system prompt.
+    /// Apps cannot flip the Accessibility toggle themselves — only the user can.
+    /// Opening System Settings too early often cancels registration, so we wait.
     static func requestAccess() {
         // Accessory / LSUIElement apps often never show the AX dialog unless briefly `.regular`.
         let restoreAccessory = NSApp.activationPolicy() == .accessory
@@ -24,11 +25,17 @@ enum PasteService {
         let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(opts)
 
-        // Opening Settings alone does NOT add the app — TCC registration above does.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            openAccessibilitySettings()
+        // Touch AX once so TCC associates this bundle path with Accessibility.
+        _ = AXUIElementCreateSystemWide()
+
+        // Give the system sheet time to register the app before we leave Nimbus.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+            if !isTrusted {
+                openAccessibilitySettings()
+                presentManualAddHelpIfNeeded()
+            }
             if restoreAccessory {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                     AppDockPolicy.preferAccessoryUnlessSettingsOpen()
                 }
             }
@@ -53,6 +60,21 @@ enum PasteService {
 
     static func revealAppInFinder() {
         NSWorkspace.shared.activateFileViewerSelecting([runningAppURL])
+    }
+
+    private static func presentManualAddHelpIfNeeded() {
+        // Avoid stacking alerts if Settings / paste both call requestAccess.
+        guard NSApp.modalWindow == nil else { return }
+
+        let alert = NSAlert()
+        alert.messageText = AppSettings.shared.t(.accessibilityMissingTitle)
+        alert.informativeText = AppSettings.shared.t(.accessibilityMissingBody)
+        alert.alertStyle = .informational
+        alert.addButton(withTitle: AppSettings.shared.t(.revealInFinder))
+        alert.addButton(withTitle: AppSettings.shared.t(.cancel))
+        if alert.runModal() == .alertFirstButtonReturn {
+            revealAppInFinder()
+        }
     }
 
     /// Hides our UI, then synthesizes ⌘V into the previously frontmost app.

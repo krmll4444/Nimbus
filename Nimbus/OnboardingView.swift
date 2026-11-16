@@ -77,6 +77,15 @@ struct OnboardingView: View {
         }
         .padding(24)
         .frame(width: 480)
+        .onAppear {
+            // First launch: ask macOS to register this bundle for Accessibility.
+            // We still cannot turn the toggle on for the user.
+            if !PasteService.isTrusted {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    PasteService.requestAccess()
+                }
+            }
+        }
         .sheet(item: $legalDocument) { document in
             LegalDocumentView(document: document, settings: settings) {
                 legalDocument = nil
