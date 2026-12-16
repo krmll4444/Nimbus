@@ -82,9 +82,31 @@ fi
 
 if [[ -n "$SIGN_IDENTITY" ]]; then
   echo "==> Re-signing with $SIGN_IDENTITY…"
-  codesign --force --deep --options runtime --sign "$SIGN_IDENTITY" "$APP"
+  codesign --force --deep --options runtime --entitlements "$ROOT/Nimbus/Nimbus.entitlements" --sign "$SIGN_IDENTITY" "$APP"
   codesign --verify --verbose=2 "$APP"
 fi
+
+echo "==> Verifying signature + sandbox entitlements…"
+SIGN_INFO="$(codesign -dv --verbose=4 "$APP" 2>&1 || true)"
+TEAM="$(printf '%s\n' "$SIGN_INFO" | awk -F= '/^TeamIdentifier=/{print $2; exit}')"
+SIGNATURE="$(printf '%s\n' "$SIGN_INFO" | awk -F= '/^Signature=/{print $2; exit}')"
+ENTITLEMENTS="$(codesign -d --entitlements :- "$APP" 2>/dev/null || true)"
+
+if [[ "$SIGNATURE" == *adhoc* || -z "$TEAM" || "$TEAM" == "not set" ]]; then
+  echo "error: refusing ad-hoc / missing TeamIdentifier export." >&2
+  echo "  Accessibility TCC and history sandbox path break on every rebuild without a stable Developer ID." >&2
+  echo "  Fix Apple ID / Developer ID cert in Xcode, then re-run." >&2
+  echo "$SIGN_INFO" | sed -n '1,20p' >&2
+  exit 1
+fi
+
+if ! printf '%s' "$ENTITLEMENTS" | grep -q 'com.apple.security.app-sandbox'; then
+  echo "error: exported app is missing App Sandbox entitlement (history would leave the container path)." >&2
+  exit 1
+fi
+
+echo "    TeamIdentifier=$TEAM"
+echo "    Signature=$SIGNATURE"
 
 echo "==> Creating DMG…"
 hdiutil create \

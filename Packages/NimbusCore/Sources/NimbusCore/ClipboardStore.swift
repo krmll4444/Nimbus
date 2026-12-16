@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import Darwin
 import Foundation
 
 @MainActor
@@ -25,10 +26,11 @@ public final class ClipboardStore: ObservableObject {
 
     public convenience init(fileManager: FileManager = .default) {
         let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        self.init(
-            rootURL: support.appendingPathComponent("Nimbus", isDirectory: true),
-            fileManager: fileManager
-        )
+        let root = support.appendingPathComponent("Nimbus", isDirectory: true)
+        // Sandboxed vs ad-hoc / unsandboxed installs use different Application Support roots.
+        // Merge any richer history left behind after a reinstall so updates never "wipe" clips.
+        Self.migrateHistoryIfNeeded(into: root, fileManager: fileManager)
+        self.init(rootURL: root, fileManager: fileManager)
     }
 
     /// Test / custom storage root (isolated from the live Application Support history).
@@ -39,6 +41,101 @@ public final class ClipboardStore: ObservableObject {
         imagesURL = rootURL.appendingPathComponent("images", isDirectory: true)
         try? fileManager.createDirectory(at: imagesURL, withIntermediateDirectories: true)
         load()
+    }
+
+    /// Merges history from sandbox-container / unsandboxed App Support alternates into `rootURL`.
+    /// Safe to call repeatedly; no-ops when nothing richer exists elsewhere.
+    public static func migrateHistoryIfNeeded(
+        into rootURL: URL,
+        candidates: [URL]? = nil,
+        fileManager: FileManager = .default,
+        bundleIdentifier: String = Bundle.main.bundleIdentifier ?? "krmll.Nimbus"
+    ) {
+        let destinationsImages = rootURL.appendingPathComponent("images", isDirectory: true)
+        try? fileManager.createDirectory(at: destinationsImages, withIntermediateDirectories: true)
+
+        let roots = (candidates ?? defaultHistoryRoots(bundleIdentifier: bundleIdentifier, fileManager: fileManager))
+            .map { $0.standardizedFileURL }
+        let primary = rootURL.standardizedFileURL
+        var byID: [UUID: ClipboardItem] = [:]
+
+        var seenRoots = Set<String>()
+        let orderedRoots = ([primary] + roots).filter { seenRoots.insert($0.path).inserted }
+        for root in orderedRoots {
+            let index = root.appendingPathComponent("history.json")
+            guard
+                let data = try? Data(contentsOf: index),
+                let decoded = try? JSONDecoder().decode([ClipboardItem].self, from: data)
+            else { continue }
+
+            for item in decoded {
+                if let existing = byID[item.id] {
+                    if item.createdAt > existing.createdAt {
+                        byID[item.id] = item
+                    }
+                } else {
+                    byID[item.id] = item
+                }
+            }
+
+            let sourceImages = root.appendingPathComponent("images", isDirectory: true)
+            guard
+                root != primary,
+                let files = try? fileManager.contentsOfDirectory(atPath: sourceImages.path)
+            else { continue }
+
+            for name in files where name.hasSuffix(".png") || name.hasSuffix(".jpg") || name.hasSuffix(".jpeg") {
+                let from = sourceImages.appendingPathComponent(name)
+                let to = destinationsImages.appendingPathComponent(name)
+                guard !fileManager.fileExists(atPath: to.path) else { continue }
+                try? fileManager.copyItem(at: from, to: to)
+            }
+        }
+
+        let merged = byID.values.sorted { lhs, rhs in
+            if lhs.isPinned != rhs.isPinned { return lhs.isPinned && !rhs.isPinned }
+            return lhs.createdAt > rhs.createdAt
+        }
+
+        let primaryIndex = primary.appendingPathComponent("history.json")
+        let existingCount: Int = {
+            guard
+                let data = try? Data(contentsOf: primaryIndex),
+                let decoded = try? JSONDecoder().decode([ClipboardItem].self, from: data)
+            else { return 0 }
+            return decoded.count
+        }()
+
+        guard merged.count > existingCount else { return }
+        guard let data = try? JSONEncoder().encode(merged) else { return }
+        try? data.write(to: primaryIndex, options: .atomic)
+    }
+
+    /// Real home + sandboxed container roots where older installs may have left history.
+    public static func defaultHistoryRoots(
+        bundleIdentifier: String = Bundle.main.bundleIdentifier ?? "krmll.Nimbus",
+        fileManager: FileManager = .default
+    ) -> [URL] {
+        var roots: [URL] = []
+        if let home = realHomeDirectory() {
+            roots.append(home.appendingPathComponent("Library/Application Support/Nimbus", isDirectory: true))
+            roots.append(
+                home.appendingPathComponent(
+                    "Library/Containers/\(bundleIdentifier)/Data/Library/Application Support/Nimbus",
+                    isDirectory: true
+                )
+            )
+        }
+        // Also include whatever FileManager currently resolves (container when sandboxed).
+        if let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            roots.append(support.appendingPathComponent("Nimbus", isDirectory: true))
+        }
+        return roots
+    }
+
+    private static func realHomeDirectory() -> URL? {
+        guard let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir else { return nil }
+        return URL(fileURLWithPath: String(cString: dir), isDirectory: true)
     }
 
     @discardableResult

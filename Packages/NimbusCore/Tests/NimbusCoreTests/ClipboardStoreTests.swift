@@ -166,6 +166,35 @@ final class ClipboardStoreTests: XCTestCase {
         XCTAssertNotNil(reloaded.items.first(where: { $0.type == .image }).flatMap { reloaded.imageData(for: $0) })
     }
 
+    func testMigratesRicherHistoryFromAlternateRoot() throws {
+        let fm = FileManager.default
+        let alternate = fm.temporaryDirectory
+            .appendingPathComponent("NimbusAlt-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: alternate) }
+
+        let rich = ClipboardStore(rootURL: alternate)
+        rich.ingest(ClipboardSnapshot(payload: .text("legacy-one")))
+        rich.ingest(ClipboardSnapshot(payload: .text("legacy-two")))
+        rich.ingest(ClipboardSnapshot(payload: .image(Self.tinyPNG)))
+
+        // Primary only has a post-reinstall leftover.
+        store.ingest(ClipboardSnapshot(payload: .text("fresh-only")))
+        XCTAssertEqual(store.items.count, 1)
+
+        ClipboardStore.migrateHistoryIfNeeded(
+            into: tempRoot,
+            candidates: [alternate],
+            fileManager: fm
+        )
+
+        let reloaded = ClipboardStore(rootURL: tempRoot)
+        XCTAssertEqual(reloaded.items.count, 4)
+        XCTAssertTrue(reloaded.items.contains(where: { $0.text == "legacy-one" }))
+        XCTAssertTrue(reloaded.items.contains(where: { $0.text == "fresh-only" }))
+        XCTAssertTrue(reloaded.items.contains(where: { $0.type == .image }))
+        XCTAssertNotNil(reloaded.items.first(where: { $0.type == .image }).flatMap { reloaded.imageData(for: $0) })
+    }
+
     func testIgnoresEmptyText() {
         XCTAssertNil(store.ingest(ClipboardSnapshot(payload: .text("   "))))
         XCTAssertTrue(store.items.isEmpty)
