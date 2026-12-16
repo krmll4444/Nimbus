@@ -73,7 +73,7 @@ final class HistoryPanelController: NSObject, NSWindowDelegate {
     }
 
     private func makePanel(controller: ClipboardController) -> NSPanel {
-        let root = HistoryPanel(controller: controller)
+        let root = HistoryView(controller: controller, chrome: .floating)
         let hosting = NSHostingView(rootView: root)
         hosting.frame = NSRect(x: 0, y: 0, width: 460, height: 580)
 

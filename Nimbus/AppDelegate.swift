@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Dock click: restore miniaturized history, or open Settings if nothing else is up.
+    /// Dock click: restore miniaturized history, else open floating history panel.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         let miniaturizedHistory = NSApp.windows.contains { window in
             window is NSPanel && window.isMiniaturized
@@ -21,9 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NotificationCenter.default.post(name: .nimbusDeminiaturizeHistory, object: nil)
             return true
         }
-        if !flag {
-            AppDockPolicy.requestOpenSettings()
-        }
+        NotificationCenter.default.post(name: .nimbusShowFloatingHistory, object: nil)
         return true
     }
 }

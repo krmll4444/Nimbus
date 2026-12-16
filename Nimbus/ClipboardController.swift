@@ -101,6 +101,14 @@ final class ClipboardController: ObservableObject {
                 }
             }
             .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: .nimbusShowFloatingHistory)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                AppDockPolicy.preferAccessoryUnlessSettingsOpen()
+                self?.showHistoryPanel()
+            }
+            .store(in: &cancellables)
     }
 
     func toggleHistoryPanel() {

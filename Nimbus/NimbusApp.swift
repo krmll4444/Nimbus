@@ -1,4 +1,5 @@
 import AppKit
+import NimbusCore
 import SwiftUI
 
 @main
@@ -9,15 +10,61 @@ struct NimbusApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuBarContent(controller: clipboard, settings: settings)
+            HistoryView(controller: clipboard, chrome: .ribbon)
         } label: {
             MenuBarLabel()
+        }
+        .menuBarExtraStyle(.window)
+        .commands {
+            NimbusCommands(controller: clipboard, settings: settings)
         }
 
         Settings {
             SettingsView(settings: settings)
                 .onAppear { AppDockPolicy.settingsDidOpen() }
                 .onDisappear { AppDockPolicy.settingsDidClose() }
+        }
+    }
+}
+
+/// App menu items (visible when Nimbus is `.regular` — Settings / floating / Dock).
+private struct NimbusCommands: Commands {
+    @ObservedObject var controller: ClipboardController
+    @ObservedObject var settings: AppSettings
+
+    private var hasClearableItems: Bool {
+        !controller.store.items.filter { !$0.isPinned }.isEmpty
+    }
+
+    var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button(settings.pauseCapture ? settings.t(.resumeCapture) : settings.t(.pauseCapture)) {
+                controller.togglePause()
+            }
+            Divider()
+            Button(settings.t(.clearHistory), role: .destructive) {
+                controller.clearAll()
+            }
+            .disabled(!hasClearableItems)
+            Divider()
+            Button(settings.t(.showFloatingHistory)) {
+                AppDockPolicy.preferAccessoryUnlessSettingsOpen()
+                controller.showHistoryPanel()
+            }
+        }
+
+        CommandGroup(replacing: .appSettings) {
+            Button(settings.t(.settings)) {
+                AppDockPolicy.requestOpenSettings()
+            }
+            .keyboardShortcut(",", modifiers: .command)
+        }
+
+        CommandGroup(replacing: .appTermination) {
+            Button(settings.t(.quit)) {
+                NSApplication.shared.terminate(nil)
+            }
+            .keyboardShortcut("q", modifiers: .command)
         }
     }
 }

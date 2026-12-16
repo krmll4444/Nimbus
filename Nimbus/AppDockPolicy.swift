@@ -5,6 +5,8 @@ extension Notification.Name {
     static let nimbusOpenSettings = Notification.Name("nimbus.openSettings")
     /// Dock click / reopen — restore a miniaturized history panel if any.
     static let nimbusDeminiaturizeHistory = Notification.Name("nimbus.deminiaturizeHistory")
+    /// Dock click / app menu — show the floating history NSPanel.
+    static let nimbusShowFloatingHistory = Notification.Name("nimbus.showFloatingHistory")
 }
 
 /// Menu-bar app stays out of the Dock (`LSUIElement` / `.accessory`),

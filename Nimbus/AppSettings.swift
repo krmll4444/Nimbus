@@ -213,7 +213,7 @@ final class AppSettings: ObservableObject {
 
 enum L10n {
     enum Key: String {
-        case showHistory, settings, quit, itemsSaved, clearHistory, clear, clearAll
+        case showHistory, showFloatingHistory, settings, quit, itemsSaved, clearHistory, clear, clearAll
         case clearAllTitle, clearAllMessage
         case searchHistory, clipboardEmpty, clipboardEmptyHint
         case general, language, hotkey, historyLimit, captureScreenshots, launchAtLogin, followSystem
@@ -238,6 +238,7 @@ enum L10n {
 
     private static let en: [Key: String] = [
         .showHistory: "Show History",
+        .showFloatingHistory: "Show History Window",
         .settings: "Settings…",
         .quit: "Quit Nimbus",
         .itemsSaved: "items saved",
@@ -319,6 +320,7 @@ enum L10n {
 
     private static let uk: [Key: String] = [
         .showHistory: "Показати історію",
+        .showFloatingHistory: "Показати вікно історії",
         .settings: "Налаштування…",
         .quit: "Вийти з Nimbus",
         .itemsSaved: "збережено",
