@@ -91,6 +91,7 @@ enum HistoryFilter: String, CaseIterable, Identifiable {
     case link
     case image
     case pinned
+    case fromIPhone
 
     var id: String { rawValue }
 }
@@ -134,6 +135,10 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(enableOCR, forKey: Keys.enableOCR) }
     }
 
+    @Published var captureUniversalClipboard: Bool {
+        didSet { defaults.set(captureUniversalClipboard, forKey: Keys.captureUniversalClipboard) }
+    }
+
     @Published var preferPlainTextPaste: Bool {
         didSet { defaults.set(preferPlainTextPaste, forKey: Keys.preferPlainTextPaste) }
     }
@@ -160,6 +165,7 @@ final class AppSettings: ObservableObject {
         static let launchAtLogin = "settings.launchAtLogin"
         static let pauseCapture = "settings.pauseCapture"
         static let enableOCR = "settings.enableOCR"
+        static let captureUniversalClipboard = "settings.captureUniversalClipboard"
         static let preferPlainTextPaste = "settings.preferPlainTextPaste"
         static let screenshotPreviewStyle = "settings.screenshotPreviewStyle"
         static let ignoredApps = "settings.ignoredApps"
@@ -175,6 +181,7 @@ final class AppSettings: ObservableObject {
         launchAtLogin = defaults.object(forKey: Keys.launchAtLogin) as? Bool ?? false
         pauseCapture = defaults.object(forKey: Keys.pauseCapture) as? Bool ?? false
         enableOCR = defaults.object(forKey: Keys.enableOCR) as? Bool ?? true
+        captureUniversalClipboard = defaults.object(forKey: Keys.captureUniversalClipboard) as? Bool ?? true
         preferPlainTextPaste = defaults.object(forKey: Keys.preferPlainTextPaste) as? Bool ?? false
         screenshotPreviewStyle = ScreenshotPreviewStyle(
             rawValue: defaults.string(forKey: Keys.screenshotPreviewStyle) ?? ""
@@ -212,7 +219,8 @@ enum L10n {
         case general, language, hotkey, historyLimit, captureScreenshots, launchAtLogin, followSystem
         case pauseCapture, resumeCapture, privacy, enableOCR, preferPlainText
         case paste, pastePlain, copy, pin, unpin, delete, edit, save, cancel
-        case filterAll, filterText, filterLinks, filterImages, filterPinned
+        case filterAll, filterText, filterLinks, filterImages, filterPinned, filterFromIPhone
+        case fromIPhone, captureUniversalClipboard
         case accessibilityNeeded, capturePaused
         case screenshotPreview, previewThumbnail, previewFullWidth
         case editItem, deleteConfirm
@@ -269,6 +277,9 @@ enum L10n {
         .filterLinks: "Links",
         .filterImages: "Images",
         .filterPinned: "Pinned",
+        .filterFromIPhone: "iPhone",
+        .fromIPhone: "from iPhone",
+        .captureUniversalClipboard: "Capture from iPhone / iPad (Universal Clipboard)",
         .accessibilityNeeded: "Allow Accessibility for Paste",
         .capturePaused: "Capture paused",
         .screenshotPreview: "Screenshot preview",
@@ -347,6 +358,9 @@ enum L10n {
         .filterLinks: "Лінки",
         .filterImages: "Скріни",
         .filterPinned: "Закріплені",
+        .filterFromIPhone: "iPhone",
+        .fromIPhone: "з iPhone",
+        .captureUniversalClipboard: "Зберігати з iPhone / iPad (Universal Clipboard)",
         .accessibilityNeeded: "Дозволь Accessibility для Paste",
         .capturePaused: "Захоплення на паузі",
         .screenshotPreview: "Прев’ю скріншота",

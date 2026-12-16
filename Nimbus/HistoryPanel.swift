@@ -18,6 +18,7 @@ struct HistoryPanel: View {
         case .link: items = items.filter { $0.type == .link }
         case .image: items = items.filter { $0.type == .image }
         case .pinned: items = items.filter(\.isPinned)
+        case .fromIPhone: items = items.filter(\.isFromRemoteDevice)
         }
 
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -194,6 +195,7 @@ struct HistoryPanel: View {
         case .link: return settings.t(.filterLinks)
         case .image: return settings.t(.filterImages)
         case .pinned: return settings.t(.filterPinned)
+        case .fromIPhone: return settings.t(.filterFromIPhone)
         }
     }
 }
@@ -298,11 +300,13 @@ private struct HistoryRow: View {
     private var fullWidthCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let image {
+                // Explicit width/height ratio so ScrollView cannot stretch the
+                // image frame to the viewport height (letterboxed empty card).
                 Image(nsImage: image)
                     .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: .infinity)
-                    .frame(maxHeight: 280)
+                    .interpolation(.high)
+                    .aspectRatio(imageAspectRatio(image), contentMode: .fit)
+                    .frame(maxWidth: .infinity, maxHeight: 280)
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .contentShape(Rectangle())
                     .onTapGesture(perform: onPaste)
@@ -318,6 +322,15 @@ private struct HistoryRow: View {
         }
     }
 
+    private func imageAspectRatio(_ image: NSImage) -> CGFloat {
+        if let rep = image.representations.first, rep.pixelsWide > 0 {
+            return CGFloat(rep.pixelsWide) / CGFloat(max(rep.pixelsHigh, 1))
+        }
+        let size = image.size
+        guard size.height > 0 else { return 1 }
+        return size.width / size.height
+    }
+
     private var metaColumn: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
@@ -325,6 +338,12 @@ private struct HistoryRow: View {
                     Image(systemName: "pin.fill")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                }
+                if item.isFromRemoteDevice {
+                    Image(systemName: "iphone")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(settings.t(.fromIPhone))
                 }
                 Text(item.preview)
                     .font(useFullWidthImage ? .body.weight(.medium) : .body)
@@ -334,7 +353,10 @@ private struct HistoryRow: View {
             }
             HStack(spacing: 6) {
                 Text(item.createdAt.formatted(date: .abbreviated, time: .shortened))
-                if let source = item.sourceAppName {
+                if item.isFromRemoteDevice {
+                    Text("·")
+                    Text(settings.t(.fromIPhone))
+                } else if let source = item.sourceAppName {
                     Text("·")
                     Text(source)
                 }

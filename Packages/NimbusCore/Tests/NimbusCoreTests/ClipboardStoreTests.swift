@@ -126,6 +126,33 @@ final class ClipboardStoreTests: XCTestCase {
         let item = store.ingest(ClipboardSnapshot(payload: .image(Self.tinyPNG)))!
         store.updateOCRText(for: item.id, text: "hello from ocr")
         XCTAssertEqual(store.items[0].ocrText, "hello from ocr")
+        XCTAssertEqual(store.items[0].preview, "hello from ocr")
+    }
+
+    func testRemoteSourcePersistsAndDedupesWithLocal() {
+        let remote = ClipboardSource(bundleID: nil, name: nil, isFromRemoteDevice: true)
+        store.ingest(ClipboardSnapshot(payload: .text("https://example.com/a"), source: remote))
+        XCTAssertEqual(store.items.count, 1)
+        XCTAssertTrue(store.items[0].isFromRemoteDevice)
+        XCTAssertEqual(store.items[0].type, .link)
+
+        let local = ClipboardSource(bundleID: "com.apple.Safari", name: "Safari")
+        store.ingest(ClipboardSnapshot(payload: .text("https://example.com/a"), source: local))
+        XCTAssertEqual(store.items.count, 1)
+        XCTAssertTrue(store.items[0].isFromRemoteDevice)
+
+        store.ingest(ClipboardSnapshot(payload: .text("other")))
+        store.ingest(ClipboardSnapshot(payload: .text("https://example.com/a"), source: remote))
+        XCTAssertEqual(store.items.count, 2)
+        XCTAssertEqual(store.items[0].text, "https://example.com/a")
+        XCTAssertTrue(store.items[0].isFromRemoteDevice)
+    }
+
+    func testRemoteFlagSurvivesRelaunch() {
+        let remote = ClipboardSource(bundleID: nil, name: nil, isFromRemoteDevice: true)
+        store.ingest(ClipboardSnapshot(payload: .text("from phone"), source: remote))
+        let reloaded = ClipboardStore(rootURL: tempRoot)
+        XCTAssertTrue(reloaded.items[0].isFromRemoteDevice)
     }
 
     func testPersistsAcrossRelaunch() {

@@ -48,13 +48,13 @@ public final class ClipboardStore: ObservableObject {
 
         if let index = items.firstIndex(where: { !$0.contentFingerprint.isEmpty && $0.contentFingerprint == fingerprint }) {
             lastFingerprint = fingerprint
-            promoteItem(at: index)
+            promoteItem(at: index, markingRemote: snapshot.source?.isFromRemoteDevice == true)
             return items.first
         }
 
         if let index = items.firstIndex(where: { $0.matches(snapshot, imagesURL: imagesURL) }) {
             lastFingerprint = fingerprint
-            promoteItem(at: index)
+            promoteItem(at: index, markingRemote: snapshot.source?.isFromRemoteDevice == true)
             return items.first
         }
 
@@ -62,6 +62,7 @@ public final class ClipboardStore: ObservableObject {
 
         let item: ClipboardItem
         var imageData: Data?
+        let isRemote = snapshot.source?.isFromRemoteDevice == true
         switch snapshot.payload {
         case .text(let value):
             let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -73,7 +74,8 @@ public final class ClipboardStore: ObservableObject {
                 preview: Self.makePreview(trimmed),
                 contentFingerprint: fingerprint,
                 sourceAppBundleID: snapshot.source?.bundleID,
-                sourceAppName: snapshot.source?.name
+                sourceAppName: snapshot.source?.name,
+                isFromRemoteDevice: isRemote
             )
         case .image(let data):
             // Always own a heap copy — source may be a temp/mmap'd screenshot that vanishes.
@@ -88,7 +90,8 @@ public final class ClipboardStore: ObservableObject {
                 preview: "Screenshot",
                 contentFingerprint: fingerprint,
                 sourceAppBundleID: snapshot.source?.bundleID,
-                sourceAppName: snapshot.source?.name
+                sourceAppName: snapshot.source?.name,
+                isFromRemoteDevice: isRemote
             )
         }
 
@@ -144,7 +147,30 @@ public final class ClipboardStore: ObservableObject {
 
     public func updateOCRText(for id: UUID, text: String) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
-        items[index].ocrText = text
+        let current = items[index]
+        let ocrPreview = Self.makePreview(text)
+        let preview: String
+        if current.type == .image, !ocrPreview.isEmpty,
+           current.preview == "Screenshot" || current.ocrText != nil {
+            // Prefer searchable OCR snippet over the generic "Screenshot" label.
+            preview = ocrPreview
+        } else {
+            preview = current.preview
+        }
+        items[index] = ClipboardItem(
+            id: current.id,
+            createdAt: current.createdAt,
+            type: current.type,
+            text: current.text,
+            imageFileName: current.imageFileName,
+            preview: preview,
+            contentFingerprint: current.contentFingerprint,
+            isPinned: current.isPinned,
+            ocrText: text,
+            sourceAppBundleID: current.sourceAppBundleID,
+            sourceAppName: current.sourceAppName,
+            isFromRemoteDevice: current.isFromRemoteDevice
+        )
         persist()
     }
 
@@ -179,7 +205,8 @@ public final class ClipboardStore: ObservableObject {
             isPinned: items[index].isPinned,
             ocrText: nil,
             sourceAppBundleID: items[index].sourceAppBundleID,
-            sourceAppName: items[index].sourceAppName
+            sourceAppName: items[index].sourceAppName,
+            isFromRemoteDevice: items[index].isFromRemoteDevice
         )
         lastFingerprint = fingerprint
         persist()
@@ -221,7 +248,10 @@ public final class ClipboardStore: ObservableObject {
         return try? Data(contentsOf: imagesURL.appendingPathComponent(name))
     }
 
-    private func promoteItem(at index: Int) {
+    private func promoteItem(at index: Int, markingRemote: Bool = false) {
+        if markingRemote {
+            items[index].isFromRemoteDevice = true
+        }
         guard index > 0 else {
             persist()
             return
@@ -278,7 +308,8 @@ public final class ClipboardStore: ObservableObject {
                     isPinned: item.isPinned,
                     ocrText: item.ocrText,
                     sourceAppBundleID: item.sourceAppBundleID,
-                    sourceAppName: item.sourceAppName
+                    sourceAppName: item.sourceAppName,
+                    isFromRemoteDevice: item.isFromRemoteDevice
                 )
             case .image:
                 guard
@@ -296,7 +327,8 @@ public final class ClipboardStore: ObservableObject {
                     isPinned: item.isPinned,
                     ocrText: item.ocrText,
                     sourceAppBundleID: item.sourceAppBundleID,
-                    sourceAppName: item.sourceAppName
+                    sourceAppName: item.sourceAppName,
+                    isFromRemoteDevice: item.isFromRemoteDevice
                 )
             }
         }

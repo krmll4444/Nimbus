@@ -41,6 +41,9 @@ final class ClipboardController: ObservableObject {
         monitor.isAppIgnored = { [weak self] bundleID in
             self?.settings.isIgnored(bundleID: bundleID) ?? false
         }
+        monitor.shouldCaptureRemote = { [weak self] in
+            self?.settings.captureUniversalClipboard ?? true
+        }
         monitor.onChange = { [weak self] snapshot in
             self?.store.ingest(snapshot)
         }

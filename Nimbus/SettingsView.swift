@@ -109,6 +109,7 @@ struct SettingsView: View {
                     Text(settings.t(.previewFullWidth)).tag(ScreenshotPreviewStyle.fullWidth)
                 }
                 Toggle(settings.t(.enableOCR), isOn: $settings.enableOCR)
+                Toggle(settings.t(.captureUniversalClipboard), isOn: $settings.captureUniversalClipboard)
                 Toggle(settings.t(.preferPlainText), isOn: $settings.preferPlainTextPaste)
                 Toggle(settings.t(.launchAtLogin), isOn: $settings.launchAtLogin)
             }

@@ -3,6 +3,7 @@ import Foundation
 import Vision
 
 public enum OCRService {
+    /// Runs Vision text recognition on any image bytes (screenshots, Continuity photos, etc.).
     public static func recognizeText(in imageData: Data) async -> String? {
         guard let image = NSImage(data: imageData),
               let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
@@ -20,6 +21,11 @@ public enum OCRService {
             }
             request.recognitionLevel = .accurate
             request.usesLanguageCorrection = true
+            // Prefer languages commonly used with Nimbus UI; Vision still auto-detects others.
+            request.recognitionLanguages = ["en-US", "uk-UA", "de-DE", "fr-FR", "es-ES", "pl-PL"]
+            if #available(macOS 13.0, *) {
+                request.automaticallyDetectsLanguage = true
+            }
 
             let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
             do {

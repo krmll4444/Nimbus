@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import NimbusCore
 
@@ -25,5 +26,32 @@ final class ClipboardSnapshotTests: XCTestCase {
         let snap = ClipboardSnapshot(payload: .text("hi"), source: source)
         XCTAssertEqual(snap.source?.bundleID, "com.apple.Safari")
         XCTAssertEqual(snap.source?.name, "Safari")
+        XCTAssertFalse(snap.source?.isFromRemoteDevice == true)
+    }
+
+    func testSnapshotCarriesRemoteFlag() {
+        let source = ClipboardSource(bundleID: nil, name: nil, isFromRemoteDevice: true)
+        let snap = ClipboardSnapshot(payload: .text("hi"), source: source)
+        XCTAssertTrue(snap.source?.isFromRemoteDevice == true)
+    }
+
+    func testPasteboardMarkersDetectRemoteType() {
+        let board = NSPasteboard(name: .init("nimbus.tests.remote.\(UUID().uuidString)"))
+        board.clearContents()
+        board.setString("hello", forType: .string)
+        board.addTypes([PasteboardMarkers.remoteClipboard], owner: nil)
+        XCTAssertTrue(PasteboardMarkers.isRemoteClipboard(board))
+        XCTAssertTrue(PasteboardMarkers.hasReadableContentTypes(board))
+        board.releaseGlobally()
+    }
+
+    func testPasteboardMarkersRemoteWithoutPayloadHasNoReadableTypes() {
+        let board = NSPasteboard(name: .init("nimbus.tests.remote.empty.\(UUID().uuidString)"))
+        board.clearContents()
+        board.setData(Data(), forType: PasteboardMarkers.remoteClipboard)
+        XCTAssertTrue(PasteboardMarkers.isRemoteClipboard(board))
+        // Marker alone should not count as readable content.
+        XCTAssertFalse(PasteboardMarkers.hasReadableContentTypes(board))
+        board.releaseGlobally()
     }
 }

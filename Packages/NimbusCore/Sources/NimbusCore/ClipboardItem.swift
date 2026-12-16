@@ -18,6 +18,8 @@ public struct ClipboardItem: Identifiable, Codable, Sendable, Hashable {
     public var ocrText: String?
     public var sourceAppBundleID: String?
     public var sourceAppName: String?
+    /// True when the item arrived via Universal Clipboard (`com.apple.is-remote-clipboard`).
+    public var isFromRemoteDevice: Bool
 
     public init(
         id: UUID = UUID(),
@@ -30,7 +32,8 @@ public struct ClipboardItem: Identifiable, Codable, Sendable, Hashable {
         isPinned: Bool = false,
         ocrText: String? = nil,
         sourceAppBundleID: String? = nil,
-        sourceAppName: String? = nil
+        sourceAppName: String? = nil,
+        isFromRemoteDevice: Bool = false
     ) {
         self.id = id
         self.createdAt = createdAt
@@ -43,11 +46,12 @@ public struct ClipboardItem: Identifiable, Codable, Sendable, Hashable {
         self.ocrText = ocrText
         self.sourceAppBundleID = sourceAppBundleID
         self.sourceAppName = sourceAppName
+        self.isFromRemoteDevice = isFromRemoteDevice
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, createdAt, type, text, imageFileName, preview, contentFingerprint
-        case isPinned, ocrText, sourceAppBundleID, sourceAppName
+        case isPinned, ocrText, sourceAppBundleID, sourceAppName, isFromRemoteDevice
     }
 
     public init(from decoder: Decoder) throws {
@@ -63,15 +67,18 @@ public struct ClipboardItem: Identifiable, Codable, Sendable, Hashable {
         ocrText = try container.decodeIfPresent(String.self, forKey: .ocrText)
         sourceAppBundleID = try container.decodeIfPresent(String.self, forKey: .sourceAppBundleID)
         sourceAppName = try container.decodeIfPresent(String.self, forKey: .sourceAppName)
+        isFromRemoteDevice = try container.decodeIfPresent(Bool.self, forKey: .isFromRemoteDevice) ?? false
     }
 }
 
 public struct ClipboardSource: Sendable, Equatable {
     public let bundleID: String?
     public let name: String?
+    public let isFromRemoteDevice: Bool
 
-    public init(bundleID: String?, name: String?) {
+    public init(bundleID: String?, name: String?, isFromRemoteDevice: Bool = false) {
         self.bundleID = bundleID
         self.name = name
+        self.isFromRemoteDevice = isFromRemoteDevice
     }
 }
